@@ -1,0 +1,326 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>フローステートタイマー</title>
+<script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-indigo-950 text-indigo-50 min-h-screen">
+<div class="max-w-2xl mx-auto px-4 py-8">
+  <header class="text-center mb-8">
+    <h1 class="text-3xl font-bold text-indigo-200 flex items-center justify-center gap-3">
+      <span role="img" aria-label="炎">🌊</span> フローステートタイマー
+    </h1>
+    <p class="text-indigo-400 text-sm mt-1">集中が途切れたタイミングで自分で休憩を決める深集中テクニック</p>
+  </header>
+
+  <!-- ゾーン案内 -->
+  <div id="zoneGuide" class="mb-6 bg-indigo-900/40 border border-indigo-700/50 rounded-2xl p-5 text-sm text-indigo-300 space-y-2">
+    <p class="font-semibold text-indigo-200">フロータイムテクニックとは？</p>
+    <p>ポモドーロの固定25分と違い、<strong class="text-indigo-100">集中が自然に途切れたタイミング</strong>で休憩を取ります。</p>
+    <ul class="list-disc list-inside space-y-1 text-indigo-400">
+      <li>集中を感じたら「開始」ボタン</li>
+      <li>集中が切れたら「休憩」ボタン（自分で判断）</li>
+      <li>休憩は集中時間の20%が目安</li>
+    </ul>
+  </div>
+
+  <!-- メイン表示 -->
+  <div class="text-center mb-8">
+    <div id="phaseIndicator" class="inline-flex items-center gap-2 px-4 py-1.5 rounded-full text-sm font-semibold mb-4 bg-indigo-800/50 text-indigo-300 border border-indigo-700">
+      <span id="phaseIcon">💤</span> <span id="phaseText">準備完了</span>
+    </div>
+    <div id="timerDisplay" class="text-8xl font-mono font-bold tabular-nums text-indigo-100 mb-2" aria-live="polite" aria-label="経過時間">00:00</div>
+    <div id="breakSuggestion" class="text-indigo-500 text-sm hidden">
+      推奨休憩時間: <span id="recBreak" class="text-indigo-300 font-semibold">—</span>
+    </div>
+    <!-- Flow zone indicator -->
+    <div id="flowMeter" class="mt-4">
+      <div class="flex justify-center gap-1 mb-1">
+        <span class="text-xs text-indigo-600">ウォームアップ</span>
+        <span class="flex-1 text-center text-xs text-indigo-400">ゾーン突入</span>
+        <span class="text-xs text-indigo-400">ディープ</span>
+      </div>
+      <div class="w-full h-3 bg-indigo-900 rounded-full overflow-hidden border border-indigo-800" role="progressbar" aria-valuenow="0" aria-valuemin="0" aria-valuemax="100" id="flowBar">
+        <div id="flowFill" class="h-3 rounded-full transition-all duration-1000" style="width:0%;background:linear-gradient(90deg,#818cf8,#6366f1,#8b5cf6,#a78bfa)"></div>
+      </div>
+      <div class="flex justify-between text-xs text-indigo-700 mt-1">
+        <span>0分</span><span>5分</span><span>15分</span><span>30分+</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- ゾーンサイン -->
+  <div id="zoneSign" class="hidden mb-6 bg-purple-900/50 border border-purple-600 rounded-xl p-4 text-center" role="status">
+    <p class="text-purple-200 font-semibold">🎯 フローゾーン突入サイン</p>
+    <p id="zoneMessage" class="text-purple-400 text-sm mt-1"></p>
+  </div>
+
+  <!-- コントロール -->
+  <div class="flex gap-3 justify-center mb-8 flex-wrap">
+    <button id="startBtn" onclick="startFocus()"
+      class="bg-indigo-600 hover:bg-indigo-500 text-white font-bold px-8 py-3 rounded-xl text-lg shadow-xl transition-all focus:outline-none focus:ring-2 focus:ring-indigo-400">
+      🧠 集中開始
+    </button>
+    <button id="breakBtn" onclick="startBreak()" disabled
+      class="bg-indigo-800/60 text-indigo-500 font-semibold px-6 py-3 rounded-xl border border-indigo-700 cursor-not-allowed transition-all focus:outline-none focus:ring-2 focus:ring-indigo-600">
+      ☕ 休憩する
+    </button>
+    <button id="endBreakBtn" onclick="endBreak()" disabled
+      class="bg-indigo-800/60 text-indigo-500 font-semibold px-6 py-3 rounded-xl border border-indigo-700 cursor-not-allowed transition-all focus:outline-none focus:ring-2 focus:ring-indigo-600">
+      ▶ 集中再開
+    </button>
+  </div>
+
+  <!-- セッション履歴 -->
+  <div class="mb-8">
+    <div class="flex items-center justify-between mb-3">
+      <h2 class="text-lg font-semibold text-indigo-300">本日のセッション</h2>
+      <button onclick="clearSessions()" class="text-xs text-indigo-700 hover:text-indigo-500 focus:outline-none focus:ring-1 focus:ring-indigo-600 rounded">クリア</button>
+    </div>
+    <div id="sessionHistory" class="space-y-2">
+      <div class="text-center text-indigo-700 text-sm py-4">まだセッションがありません</div>
+    </div>
+  </div>
+
+  <!-- 分布グラフ -->
+  <div class="bg-indigo-900/30 border border-indigo-800 rounded-2xl p-5">
+    <h2 class="text-lg font-semibold text-indigo-300 mb-4">セッション長の分布</h2>
+    <canvas id="distChart" width="500" height="150" role="img" aria-label="セッション長の分布グラフ" class="w-full"></canvas>
+    <div class="flex justify-between text-xs text-indigo-700 mt-1">
+      <span>5分以下</span><span>10分</span><span>20分</span><span>30分</span><span>45分+</span>
+    </div>
+    <div class="grid grid-cols-3 gap-3 mt-4">
+      <div class="text-center">
+        <div id="avgSession" class="text-xl font-bold text-indigo-300">—</div>
+        <div class="text-xs text-indigo-600">平均集中</div>
+      </div>
+      <div class="text-center">
+        <div id="maxSession" class="text-xl font-bold text-indigo-300">—</div>
+        <div class="text-xs text-indigo-600">最長セッション</div>
+      </div>
+      <div class="text-center">
+        <div id="totalFocus" class="text-xl font-bold text-indigo-300">—</div>
+        <div class="text-xs text-indigo-600">累計集中</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+const STORAGE_KEY = 'flowtime_sessions';
+let sessions = [];
+let timer = null;
+let elapsed = 0; // seconds
+let phase = 'idle'; // idle | focus | break
+let focusStart = null;
+let breakStart = null;
+let currentFocusSec = 0;
+
+const FLOW_SIGNS = [
+  '時間の感覚が変わりはじめています',
+  '集中が深まっています。外部刺激を遮断してみましょう',
+  '深いフロー状態です。できるだけ中断しないでください',
+  '超集中ゾーン。このまま続けましょう',
+];
+
+function load() {
+  try {
+    const d = JSON.parse(localStorage.getItem(STORAGE_KEY));
+    const today = new Date().toISOString().slice(0,10);
+    sessions = (d||[]).filter(s=>s.date===today);
+  } catch { sessions = []; }
+}
+function save() {
+  try {
+    const existing = JSON.parse(localStorage.getItem(STORAGE_KEY))||[];
+    const today = new Date().toISOString().slice(0,10);
+    const other = existing.filter(s=>s.date!==today);
+    localStorage.setItem(STORAGE_KEY, JSON.stringify([...other,...sessions]));
+  } catch {}
+}
+
+function startFocus() {
+  if (phase === 'focus') return;
+  phase = 'focus';
+  elapsed = 0;
+  focusStart = Date.now();
+  document.getElementById('startBtn').disabled = true;
+  document.getElementById('breakBtn').disabled = false;
+  document.getElementById('endBreakBtn').disabled = true;
+  document.getElementById('breakBtn').className = 'bg-amber-700 hover:bg-amber-600 text-amber-100 font-semibold px-6 py-3 rounded-xl border border-amber-500 transition-all focus:outline-none focus:ring-2 focus:ring-amber-400';
+  setPhaseUI('focus');
+  clearInterval(timer);
+  timer = setInterval(tick, 1000);
+}
+
+function startBreak() {
+  if (phase !== 'focus') return;
+  clearInterval(timer);
+  currentFocusSec = Math.floor((Date.now() - focusStart)/1000);
+  phase = 'break';
+  elapsed = 0;
+  breakStart = Date.now();
+  document.getElementById('breakBtn').disabled = true;
+  document.getElementById('endBreakBtn').disabled = false;
+  document.getElementById('endBreakBtn').className = 'bg-green-700 hover:bg-green-600 text-green-100 font-semibold px-6 py-3 rounded-xl border border-green-500 transition-all focus:outline-none focus:ring-2 focus:ring-green-400';
+  const recMin = Math.max(1, Math.round(currentFocusSec/60*0.2));
+  document.getElementById('breakSuggestion').classList.remove('hidden');
+  document.getElementById('recBreak').textContent = `${recMin} 分`;
+  setPhaseUI('break');
+  // Save session
+  sessions.push({
+    date: new Date().toISOString().slice(0,10),
+    focusSec: currentFocusSec,
+    start: new Date(focusStart).toISOString()
+  });
+  save();
+  renderHistory();
+  renderChart();
+  document.getElementById('zoneSign').classList.add('hidden');
+  timer = setInterval(tick, 1000);
+}
+
+function endBreak() {
+  if (phase !== 'break') return;
+  document.getElementById('endBreakBtn').disabled = true;
+  document.getElementById('endBreakBtn').className = 'bg-indigo-800/60 text-indigo-500 font-semibold px-6 py-3 rounded-xl border border-indigo-700 cursor-not-allowed';
+  document.getElementById('breakSuggestion').classList.add('hidden');
+  startFocus();
+}
+
+function tick() {
+  elapsed++;
+  const m = Math.floor(elapsed/60), s = elapsed%60;
+  document.getElementById('timerDisplay').textContent = `${String(m).padStart(2,'0')}:${String(s).padStart(2,'0')}`;
+  updateFlowMeter();
+  if (phase === 'focus') checkZoneSign();
+}
+
+function updateFlowMeter() {
+  if (phase !== 'focus') return;
+  // 0-5min = warmup(0-40%), 5-15min = zone(40-75%), 15-30min = deep(75-95%), 30+ = peak(95-100%)
+  let pct;
+  const min = elapsed/60;
+  if (min < 5) pct = (min/5)*40;
+  else if (min < 15) pct = 40 + ((min-5)/10)*35;
+  else if (min < 30) pct = 75 + ((min-15)/15)*20;
+  else pct = 95 + Math.min(5, (min-30)/10*5);
+  document.getElementById('flowFill').style.width = pct+'%';
+  document.getElementById('flowBar').setAttribute('aria-valuenow', Math.round(pct));
+}
+
+function checkZoneSign() {
+  const min = elapsed/60;
+  const sign = document.getElementById('zoneSign');
+  const msg = document.getElementById('zoneMessage');
+  if (min >= 5 && min < 6) { sign.classList.remove('hidden'); msg.textContent = FLOW_SIGNS[0]; }
+  else if (min >= 15 && min < 16) { sign.classList.remove('hidden'); msg.textContent = FLOW_SIGNS[1]; }
+  else if (min >= 25 && min < 26) { sign.classList.remove('hidden'); msg.textContent = FLOW_SIGNS[2]; }
+  else if (min >= 45 && min < 46) { sign.classList.remove('hidden'); msg.textContent = FLOW_SIGNS[3]; }
+}
+
+function setPhaseUI(p) {
+  const icon = document.getElementById('phaseIcon');
+  const text = document.getElementById('phaseText');
+  const startBtn = document.getElementById('startBtn');
+  if (p === 'focus') {
+    icon.textContent = '🧠'; text.textContent = '集中中';
+    document.getElementById('phaseIndicator').className = 'inline-flex items-center gap-2 px-4 py-1.5 rounded-full text-sm font-semibold mb-4 bg-indigo-600/50 text-indigo-100 border border-indigo-400';
+    startBtn.disabled = true;
+    startBtn.className = 'bg-indigo-800/60 text-indigo-500 font-bold px-8 py-3 rounded-xl text-lg cursor-not-allowed';
+  } else if (p === 'break') {
+    icon.textContent = '☕'; text.textContent = '休憩中';
+    document.getElementById('phaseIndicator').className = 'inline-flex items-center gap-2 px-4 py-1.5 rounded-full text-sm font-semibold mb-4 bg-amber-900/50 text-amber-200 border border-amber-600';
+    startBtn.disabled = true;
+  }
+}
+
+function formatDuration(sec) {
+  const m = Math.floor(sec/60), s = sec%60;
+  if (m === 0) return `${s}秒`;
+  return `${m}分${s>0?s+'秒':''}`;
+}
+
+function renderHistory() {
+  const el = document.getElementById('sessionHistory');
+  if (sessions.length === 0) {
+    el.innerHTML = '<div class="text-center text-indigo-700 text-sm py-4">まだセッションがありません</div>';
+    return;
+  }
+  el.innerHTML = [...sessions].reverse().map((s,i) => {
+    const min = Math.floor(s.focusSec/60);
+    const quality = min < 10 ? '準備中' : min < 20 ? '集中' : min < 35 ? '深集中' : 'フロー';
+    const color = min < 10 ? 'text-indigo-600' : min < 20 ? 'text-indigo-300' : min < 35 ? 'text-purple-300' : 'text-yellow-300';
+    const time = new Date(s.start).toLocaleTimeString('ja-JP',{hour:'2-digit',minute:'2-digit'});
+    return `
+    <div class="flex items-center gap-3 bg-indigo-900/30 border border-indigo-800 rounded-lg px-4 py-2.5">
+      <span class="text-indigo-600 text-xs w-12">${time}</span>
+      <div class="flex-1">
+        <div class="w-full bg-indigo-900 rounded h-1.5">
+          <div class="bg-indigo-500 h-1.5 rounded" style="width:${Math.min(100,(min/45)*100)}%"></div>
+        </div>
+      </div>
+      <span class="font-mono text-indigo-200 text-sm w-16 text-right">${formatDuration(s.focusSec)}</span>
+      <span class="${color} text-xs w-14 text-right">${quality}</span>
+    </div>`;
+  }).join('');
+
+  // Stats
+  const secs = sessions.map(s=>s.focusSec);
+  const avg = secs.reduce((a,b)=>a+b,0)/secs.length;
+  const max = Math.max(...secs);
+  const total = secs.reduce((a,b)=>a+b,0);
+  document.getElementById('avgSession').textContent = formatDuration(Math.round(avg));
+  document.getElementById('maxSession').textContent = formatDuration(max);
+  document.getElementById('totalFocus').textContent = formatDuration(total);
+}
+
+function renderChart() {
+  const canvas = document.getElementById('distChart');
+  const ctx = canvas.getContext('2d');
+  const W = canvas.width, H = canvas.height;
+  ctx.clearRect(0,0,W,H);
+
+  const bins = [0,0,0,0,0]; // <5, 5-10, 10-20, 20-30, 30+
+  sessions.forEach(s => {
+    const m = s.focusSec/60;
+    if (m<5) bins[0]++;
+    else if (m<10) bins[1]++;
+    else if (m<20) bins[2]++;
+    else if (m<30) bins[3]++;
+    else bins[4]++;
+  });
+
+  const max = Math.max(...bins, 1);
+  const barW = W/bins.length - 10;
+  const colors = ['#4f46e5','#6366f1','#818cf8','#a5b4fc','#c7d2fe'];
+
+  bins.forEach((v,i) => {
+    const barH = (v/max)*(H-20);
+    const x = i*(W/bins.length)+5;
+    const y = H-barH;
+    ctx.fillStyle = colors[i];
+    ctx.beginPath();
+    ctx.roundRect(x, y, barW, barH, [4,4,0,0]);
+    ctx.fill();
+    if (v > 0) {
+      ctx.fillStyle = '#a5b4fc';
+      ctx.font = '11px sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText(v, x+barW/2, y-4);
+    }
+  });
+}
+
+function clearSessions() {
+  if (!confirm('本日のセッションをクリアしますか？')) return;
+  sessions = [];
+  save(); renderHistory(); renderChart();
+}
+
+load(); renderHistory(); renderChart();
+</script>
+</body>
+</html>
